@@ -1,7 +1,8 @@
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from .forms import RegisterForm
 from .models import Application
@@ -67,3 +68,36 @@ def logout_view(request):
     logout(request)
     messages.info(request, 'Вы вышли из аккаунта.')
     return redirect('home')
+
+@login_required
+def my_applications_view(request):
+    selected_status = request.GET.get('status', '')
+    applications = Application.objects.filter(
+        user=request.user
+    ).select_related('category').order_by('-created_at')
+
+    valid_statuses = {code for code, _ in Application.STATUS_CHOICES}
+    if selected_status in valid_statuses:
+        applications = applications.filter(status=selected_status)
+    else:
+        selected_status = ''
+
+    context = {
+        'applications': applications,
+        'selected_status': selected_status,
+        'status_choices': Application.STATUS_CHOICES,
+    }
+    return render(request, 'portal/my_applications.html', context)
+
+
+@login_required
+@require_POST
+def delete_application_view(request, pk):
+    application = get_object_or_404(Application, pk=pk, user=request.user)
+    if application.status != Application.STATUS_NEW:
+        messages.error(request, 'Удалить можно только заявку в статусе «Новая».')
+        return redirect('my_applications')
+
+    application.delete()
+    messages.success(request, 'Заявка успешно удалена.')
+    return redirect('my_applications')
