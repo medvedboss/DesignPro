@@ -25,7 +25,7 @@
                             <a class="nav-link" href="{% url 'my_applications' %}">Мои заявки</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" href="#">Создать заявку</a>
+                            <a class="nav-link" href="{% url 'create_application' %}">Создать заявку</a>
                         </li>
                         {% if user.is_staff or user.is_superuser %}
                             <li class="nav-item">

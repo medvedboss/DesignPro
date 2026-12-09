@@ -1,10 +1,13 @@
+import os
 import re
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
+from .models import Application, Category
 
 User = get_user_model()
-
+ALLOWED_IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp'}
+MAX_IMAGE_SIZE = 2 * 1024 * 1024
 
 class RegisterForm(UserCreationForm):
     full_name = forms.CharField(
@@ -67,3 +70,43 @@ class RegisterForm(UserCreationForm):
         if commit:
             user.save()
         return user
+
+    def validate_image_file(image):
+        if not image:
+            return image
+        ext = os.path.splitext(image.name)[1].lower()
+        if ext not in ALLOWED_IMAGE_EXTENSIONS:
+            raise forms.ValidationError('Допустимые форматы файла: jpg, jpeg, png, bmp.')
+        if image.size > MAX_IMAGE_SIZE:
+            raise forms.ValidationError('Размер файла не должен превышать 2 МБ.')
+        return image
+
+class ApplicationCreateForm(forms.ModelForm):
+    class Meta:
+        model = Application
+        fields = ('title', 'description', 'category', 'photo')
+        widgets = {
+            'title': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Например: Дизайн-проект двухкомнатной квартиры',
+            }),
+            'description': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 4,
+                'placeholder': 'Опишите пожелания по стилю, площади и комнатам',
+            }),
+            'category': forms.Select(attrs={'class': 'form-select'}),
+            'photo': forms.ClearableFileInput(attrs={
+                'class': 'form-control',
+                'accept': '.jpg,.jpeg,.png,.bmp',
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['category'].queryset = Category.objects.all().order_by('name')
+        self.fields['category'].empty_label = 'Выберите категорию'
+
+    def clean_photo(self):
+        photo = self.cleaned_data.get('photo')
+        return validate_image_file(photo)

@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
+from .forms import ApplicationCreateForm, RegisterForm
 from .forms import RegisterForm
 from .models import Application
 
@@ -101,3 +102,19 @@ def delete_application_view(request, pk):
     application.delete()
     messages.success(request, 'Заявка успешно удалена.')
     return redirect('my_applications')
+
+@login_required
+def create_application_view(request):
+    if request.method == 'POST':
+        form = ApplicationCreateForm(request.POST, request.FILES)
+        if form.is_valid():
+            application = form.save(commit=False)
+            application.user = request.user
+            application.status = Application.STATUS_NEW
+            application.save()
+            messages.success(request, 'Заявка успешно создана.')
+            return redirect('my_applications')
+    else:
+        form = ApplicationCreateForm()
+
+    return render(request, 'portal/create_application.html', {'form': form})
