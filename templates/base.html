@@ -29,7 +29,7 @@
                         </li>
                         {% if user.is_staff or user.is_superuser %}
                             <li class="nav-item">
-                                <a class="nav-link" href="#">Панель управления</a>
+                                <a class="nav-link" href="{% url 'admin_panel' %}">Панель управления</a>
                             </li>
                         {% endif %}
                     {% endif %}

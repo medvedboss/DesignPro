@@ -4,9 +4,18 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
+from django.contrib.auth.decorators import login_required, user_passes_test
 from .forms import ApplicationCreateForm, RegisterForm
 from .forms import RegisterForm
 from .models import Application
+from .forms import (
+    ApplicationCreateForm,
+    ApplicationDoneForm,
+    ApplicationInProgressForm,
+    CategoryForm,
+    RegisterForm,
+)
+from .models import Application, Category
 
 
 def home(request):
@@ -118,3 +127,108 @@ def create_application_view(request):
         form = ApplicationCreateForm()
 
     return render(request, 'portal/create_application.html', {'form': form})
+
+def is_admin_user(user):
+    return user.is_authenticated and (user.is_staff or user.is_superuser)
+
+
+admin_required = user_passes_test(is_admin_user, login_url='login')
+
+
+@admin_required
+def admin_panel_view(request):
+    applications = Application.objects.select_related('user', 'category').order_by('-created_at')
+    categories = Category.objects.all().order_by('name')
+
+    in_progress_forms = {
+        app.pk: ApplicationInProgressForm(instance=app, prefix=f'progress_{app.pk}')
+        for app in applications
+        if app.status == Application.STATUS_NEW
+    }
+    done_forms = {
+        app.pk: ApplicationDoneForm(instance=app, prefix=f'done_{app.pk}')
+        for app in applications
+        if app.status in (Application.STATUS_NEW, Application.STATUS_IN_PROGRESS)
+    }
+
+    app_cards = []
+    for app in applications:
+        app_cards.append({
+            'obj': app,
+            'progress_form': in_progress_forms.get(app.pk),
+            'done_form': done_forms.get(app.pk),
+        })
+
+    category_form = CategoryForm()
+
+    context = {
+        'app_cards': app_cards,
+        'categories': categories,
+        'category_form': category_form,
+    }
+    return render(request, 'portal/admin_panel.html', context)
+
+
+@admin_required
+@require_POST
+def set_application_in_progress_view(request, pk):
+    application = get_object_or_404(Application, pk=pk)
+    if application.status != Application.STATUS_NEW:
+        messages.error(request, 'Перевести в статус «Принято в работу» можно только новую заявку.')
+        return redirect('admin_panel')
+
+    form = ApplicationInProgressForm(request.POST, instance=application, prefix=f'progress_{pk}')
+    if form.is_valid():
+        updated = form.save(commit=False)
+        updated.status = Application.STATUS_IN_PROGRESS
+        updated.save()
+        messages.success(request, f'Заявка «{application.title}» принята в работу.')
+    else:
+        for error in form.errors.values():
+            messages.error(request, error.as_text())
+
+    return redirect('admin_panel')
+
+
+@admin_required
+@require_POST
+def set_application_done_view(request, pk):
+    application = get_object_or_404(Application, pk=pk)
+    if application.status not in (Application.STATUS_NEW, Application.STATUS_IN_PROGRESS):
+        messages.error(request, 'Эта заявка уже выполнена.')
+        return redirect('admin_panel')
+
+    form = ApplicationDoneForm(request.POST, request.FILES, instance=application, prefix=f'done_{pk}')
+    if form.is_valid():
+        updated = form.save(commit=False)
+        updated.status = Application.STATUS_DONE
+        updated.save()
+        messages.success(request, f'Заявка «{application.title}» отмечена как выполненная.')
+    else:
+        for error in form.errors.values():
+            messages.error(request, error.as_text())
+
+    return redirect('admin_panel')
+
+
+@admin_required
+@require_POST
+def add_category_view(request):
+    form = CategoryForm(request.POST)
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'Категория добавлена.')
+    else:
+        for error in form.errors.values():
+            messages.error(request, error.as_text())
+    return redirect('admin_panel')
+
+
+@admin_required
+@require_POST
+def delete_category_view(request, pk):
+    category = get_object_or_404(Category, pk=pk)
+    category_name = category.name
+    category.delete()
+    messages.success(request, f'Категория «{category_name}» и связанные заявки удалены.')
+    return redirect('admin_panel')

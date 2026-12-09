@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+
+{% block title %}Панель управления — Design.pro{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-4">Панель управления администратора</h1>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Добавить категорию</h2>
+                <form method="post" action="{% url 'add_category' %}" novalidate>
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="{{ category_form.name.id_for_label }}" class="form-label">
+                            {{ category_form.name.label }}
+                        </label>
+                        {{ category_form.name }}
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Добавить</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Категории</h2>
+                {% if categories %}
+                    <ul class="list-group list-group-flush">
+                        {% for cat in categories %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                <span>{{ cat.name }}</span>
+                                <form method="post"
+                                      action="{% url 'delete_category' cat.pk %}"
+                                      onsubmit="return confirm('Удалить категорию «{{ cat.name|escapejs }}» вместе со всеми её заявками?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Удалить</button>
+                                </form>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted small mb-0">Категорий пока нет.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <h2 class="h5 mb-3">Все заявки</h2>
+        {% if app_cards %}
+            <div class="d-flex flex-column gap-3">
+                {% for item in app_cards %}
+                    {% with app=item.obj %}
+                        <div class="card shadow-sm">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <div>
+                                        <span class="badge bg-secondary">{{ app.category.name }}</span>
+                                        <span class="small text-muted ms-2">
+                                            Автор: {{ app.user.full_name|default:app.user.username }} ({{ app.user.username }})
+                                        </span>
+                                    </div>
+                                    <span class="badge
+                                        {% if app.status == 'new' %}bg-primary
+                                        {% elif app.status == 'in_progress' %}bg-warning text-dark
+                                        {% else %}bg-success{% endif %}">
+                                        {{ app.get_status_display }}
+                                    </span>
+                                </div>
+
+                                <h3 class="h6 card-title">{{ app.title }}</h3>
+                                <p class="card-text small text-muted">{{ app.description }}</p>
+
+                                <div class="row g-2 mb-3">
+                                    {% if app.photo %}
+                                        <div class="col-sm-6">
+                                            <div class="small text-muted mb-1">Фото / план:</div>
+                                            <img src="{{ app.photo.url }}" alt="{{ app.title }}" class="img-thumbnail project-card-img">
+                                        </div>
+                                    {% endif %}
+                                    {% if app.design_image %}
+                                        <div class="col-sm-6">
+                                            <div class="small text-muted mb-1">Готовый дизайн:</div>
+                                            <img src="{{ app.design_image.url }}" alt="Дизайн: {{ app.title }}" class="img-thumbnail project-card-img">
+                                        </div>
+                                    {% endif %}
+                                </div>
+
+                                {% if app.admin_comment %}
+                                    <div class="alert alert-light border small py-2 mb-3">
+                                        <strong>Комментарий:</strong> {{ app.admin_comment }}
+                                    </div>
+                                {% endif %}
+
+                                {% if app.status == 'new' and item.progress_form %}
+                                    <form method="post" action="{% url 'set_application_in_progress' app.pk %}" class="border-top pt-3 mb-3">
+                                        {% csrf_token %}
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-semibold">Принять в работу (укажите комментарий):</label>
+                                            {{ item.progress_form.admin_comment }}
+                                        </div>
+                                        <button type="submit" class="btn btn-warning btn-sm">Принято в работу</button>
+                                    </form>
+                                {% endif %}
+
+                                {% if item.done_form %}
+                                    <form method="post"
+                                          action="{% url 'set_application_done' app.pk %}"
+                                          enctype="multipart/form-data"
+                                          class="border-top pt-3">
+                                        {% csrf_token %}
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-semibold">Завершить и прикрепить готовый дизайн (jpg, jpeg, png, bmp, до 2 МБ):</label>
+                                            {{ item.done_form.design_image }}
+                                        </div>
+                                        <button type="submit" class="btn btn-success btn-sm">Выполнено</button>
+                                    </form>
+                                {% endif %}
+
+                                <div class="small text-muted mt-3">{{ app.created_at|date:"d.m.Y H:i" }}</div>
+                            </div>
+                        </div>
+                    {% endwith %}
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="alert alert-secondary">Заявок пока нет.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
