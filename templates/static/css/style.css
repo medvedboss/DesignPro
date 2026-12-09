@@ -1,0 +1,9 @@
+body {
+    background-color: #f8f9fa;
+}
+
+.project-card-img {
+    height: 210px;
+    object-fit: cover;
+    width: 100%;
+}

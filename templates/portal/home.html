@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}Главная — Design.pro{% endblock %}
+
+{% block content %}
+<div class="row align-items-center bg-white p-4 rounded shadow-sm mb-4">
+    <div class="col-md-8">
+        <h1 class="h3 mb-2">Студия дизайна интерьеров Design.pro</h1>
+        <p class="text-muted mb-0">
+            Оставьте заявку на разработку дизайн-проекта помещения — мы подберём решение и подготовим готовый результат.
+        </p>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+        <div class="border rounded p-3 bg-light">
+            <div class="small text-muted">Принято в работу</div>
+            <div class="fs-2 fw-bold text-primary">{{ in_progress_count }}</div>
+        </div>
+    </div>
+</div>
+
+<h2 class="h4 mb-3">Последние выполненные проекты</h2>
+
+{% if completed_applications %}
+    <div class="row g-4">
+        {% for app in completed_applications %}
+            <div class="col-md-6 col-lg-3">
+                <div class="card h-100 shadow-sm">
+                    {% if app.design_image %}
+                        <img src="{{ app.design_image.url }}" class="card-img-top project-card-img" alt="{{ app.title }}">
+                    {% elif app.photo %}
+                        <img src="{{ app.photo.url }}" class="card-img-top project-card-img" alt="{{ app.title }}">
+                    {% endif %}
+                    <div class="card-body d-flex flex-column">
+                        <span class="badge bg-secondary align-self-start mb-2">{{ app.category.name }}</span>
+                        <h5 class="card-title h6">{{ app.title }}</h5>
+                        <p class="card-text small text-muted flex-grow-1">{{ app.description|truncatechars:100 }}</p>
+                        <div class="small text-muted mt-2">{{ app.created_at|date:"d.m.Y H:i" }}</div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="alert alert-secondary">Выполненных заявок пока нет.</div>
+{% endif %}
+{% endblock %}
